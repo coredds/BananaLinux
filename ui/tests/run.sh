@@ -466,6 +466,18 @@ EOF
         || { echo "FAIL $size: banana-ui (game options 3) exited $?"; fail=1; }
     [ "$(cat "$F3" 2>/dev/null)" = "Banana Kart DS.nds = 1" ] || { echo "FAIL $size: game options, B: $(cat "$F3" 2>&1)"; fail=1; }
     rm -f "$F3"
+    # the game's microphone goes on past High to Lower and Blow only, then Off (#441): Left twice from "As in Settings"
+    # is Blow only, Right four times Lower
+    "$HERE/banana-ui" --headless "$OUT/$size-" --size $size --assets "$HERE/assets/rnds" --systems "$HERE/../system/rootfs/etc/banana/systems.conf" \
+        --roms "$FX/roms" --data "$FX/data" --script "lib 0 0; press x; press down; press down; press down; press down; press left; press left; shot pergame-mic; press b" 2>> "$plog3" \
+        || { echo "FAIL $size: banana-ui (game microphone) exited $?"; fail=1; }
+    [ "$(cat "$FM" 2>/dev/null)" = "Banana Kart DS.nds = blowonly" ] || { echo "FAIL $size: the game's microphone, Left twice: $(cat "$FM" 2>&1)"; fail=1; }
+    rm -f "$FM"
+    "$HERE/banana-ui" --headless "$OUT/$size-" --size $size --assets "$HERE/assets/rnds" --systems "$HERE/../system/rootfs/etc/banana/systems.conf" \
+        --roms "$FX/roms" --data "$FX/data" --script "lib 0 0; press x; press down; press down; press down; press down; press right; press right; press right; press right; press b" 2>> "$plog3" \
+        || { echo "FAIL $size: banana-ui (game microphone 2) exited $?"; fail=1; }
+    [ "$(cat "$FM" 2>/dev/null)" = "Banana Kart DS.nds = lower" ] || { echo "FAIL $size: the game's microphone, Right four times: $(cat "$FM" 2>&1)"; fail=1; }
+    rm -f "$FM"
     # 4x asked first (it runs hot): left from "As in Settings" on 3D resolution is 4x; B keeps it as it was (nothing
     # written), Use 4x (down, A) writes it; right from 4x (leaving it) asks nothing
     FR="$FX/data/nds-per-game-res.conf"; rm -f "$FR"
@@ -491,6 +503,28 @@ EOF
         --roms "$FX/roms" --data "$FX/data" --script "home 0; press start; row BananaDS render.scale; press left" 2> "$OUT/$size-res-order.log" \
         || { echo "FAIL $size: banana-ui (3D resolution order) exited $?"; fail=1; }
     grep -q 'press left: settings result 2' "$OUT/$size-res-order.log" || { echo "FAIL $size: Left from 2x on BananaDS's 3D resolution: $(grep 'press left' "$OUT/$size-res-order.log")"; fail=1; }
+    # Settings > Nintendo DS > BananaDS > Mic sensitivity (#441): Medium, High and Low as before, then Lower and Blow only
+    # (BananaDS multiplies the mic by 10, and on an RG DS button clicks got through at every step). A card's 0.5 is Lower
+    # (Right goes on to Blow only's 1.5, Left back to Low's 0.15); a value that is no step (5, typed by hand) is shown as
+    # it is and left in the file
+    mlog=$OUT/$size-mic-steps.log
+    "$HERE/banana-ui" --headless "$OUT/$size-" --size $size --assets "$HERE/assets/rnds" --systems "$HERE/../system/rootfs/etc/banana/systems.conf" \
+        --roms "$FX/roms" --data "$FX/data" --script "home 0; helpcheck" 2> "$mlog" || { echo "FAIL $size: banana-ui (mic steps) exited $?"; fail=1; }
+    msteps=$(sed -n 's/.*helpcheck BananaDS > Mic sensitivity > \([^:]*\): .*/\1/p' "$mlog" | tr '\n' '|')
+    [ "$msteps" = "Medium|High|Low|Lower|Blow only|Gate off|" ] || { echo "FAIL $size: Mic sensitivity's steps: $msteps"; fail=1; }
+    if [ -n "$BANANA_TEST_OWN_DATA" ]; then
+        MC=/data/bananads/bananads.conf; mkdir -p /data/bananads
+        micrun() { printf 'mic.source = device\nmic.threshold = %s\n' "$1" > $MC
+            "$HERE/banana-ui" --headless "$OUT/$size-" --size $size --assets "$HERE/assets/rnds" --systems "$HERE/../system/rootfs/etc/banana/systems.conf" \
+                --roms "$FX/roms" --data "$FX/data" --script "home 0; press start; row BananaDS mic.threshold; $2" 2>> "$mlog" \
+                || { echo "FAIL $size: banana-ui (mic sensitivity $1: $2) exited $?"; fail=1; }
+            sed -n 's/^ *mic\.threshold *= *//p' $MC; }
+        [ "$(micrun 0.5 'press right')" = 1.5 ] || { echo "FAIL $size: Right from a card's 0.5: $(grep threshold $MC)"; fail=1; }
+        [ "$(micrun 0.5 'press left')" = 0.15 ] || { echo "FAIL $size: Left from a card's 0.5: $(grep threshold $MC)"; fail=1; }
+        [ "$(micrun 1.5 'press right')" = 0 ] || { echo "FAIL $size: Right from Blow only: $(grep threshold $MC)"; fail=1; }
+        [ "$(micrun 5 'shot mic-5')" = 5 ] || { echo "FAIL $size: a card's 5 wasn't left as it was: $(grep threshold $MC)"; fail=1; }
+        rm -f $MC
+    fi
     # Settings > Other systems > Picture & sound > Game Boy colours and GBC colour correction (#314): Gambatte's own
     # core options, written into its file as RetroArch writes them (quoted; the folder made), each a change at once;
     # a value RetroArch's menu left that isn't a choice here stays in the file until the row is changed. The rows are

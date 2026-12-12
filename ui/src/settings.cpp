@@ -659,9 +659,13 @@ namespace banana
 			add(BD, "nds", "Microphone", "Whether games hear the real microphone.",
 				bds, "mic.source", { "On", "Off" }, { "device", "none" });
 			items.back().hints = { "Games hear the microphone: blow or speak when a game asks.", "Games hear nothing. The in-game menu's Blow still works." };
+			// (Lower and Blow only, #441: BananaDS multiplies the mic by 10, and on an RG DS button clicks got through
+			// at every step, Low too; the first three stay as they were, so no card's setting changes)
 			add(BD, "nds", "Mic sensitivity", "How loud a sound must be to reach the game.",
-				bds, "mic.threshold", { "Medium", "High", "Low", "Gate off" }, { "0.05", "0.02", "0.15", "0" });
-			items.back().hints = { "Words and blows get through, the room's noise doesn't.", "Even quiet sounds get through.", "Only loud sounds get through.", "Everything the microphone hears, the speaker's sound too." };
+				bds, "mic.threshold", { "Medium", "High", "Low", "Lower", "Blow only", "Gate off" }, { "0.05", "0.02", "0.15", "0.5", "1.5", "0" });
+			items.back().hints = { "Words and blows get through, the room's noise doesn't.", "Even quiet sounds get through.", "Only loud sounds get through.",
+				"Only a loud voice close to the microphone, or a blow.", "Only a blow on the microphone gets through.",
+				"Everything the microphone hears, the speaker's sound too." };
 			// the DS Pokémon companion (ui/src/nds, docs/superpowers/specs/2026-11-02-nds-pokemon-companion-design.md): the
 			// owner's name for it, "(alpha)" until the owner drops it. BananaDS only: SuperDrastic has no memory export
 			add(BD, "nds", "NDS Pokémon companion (alpha)", "A helper for DS Pokémon games on the touch screen. Early version, BananaDS only.",
@@ -6800,11 +6804,16 @@ namespace banana
 	static const char* const GAME_ART_VALUES[] = { "system", "auto", "libretro", "twilight", "igdb" };
 	static const char* const GAME_ART_NAMES[] = { "", "As fetched", "libretro", "TwilightBoxart", "IGDB" };
 	static const char* const GAME_CPU_NAMES[] = { "", "67 MHz (DS)", "133 MHz (DSi)", "266 MHz", "533 MHz", "1066 MHz", "2133 MHz" };
-	// (a level, which each launcher turns into its emulator's own threshold: BananaDS low 0.15, medium 0.05, high 0.02
-	// as Settings' Microphone; SuperDrastic low 0.3, medium 0.15, high 0.03, its own scale)
-	static const char* const GAME_MIC_VALUES[] = { "", "low", "medium", "high", "off" };
-	static const char* const GAME_MIC_NAMES[] = { "", "Low", "Medium", "High", "Off" };
-	static const float MIC_BANANADS[] = { 0, 0.15f, 0.05f, 0.02f, 0 }, MIC_SUPERDRASTIC[] = { 0, 0.3f, 0.15f, 0.03f, 0 };
+	// (a level, which each launcher turns into its emulator's own threshold: BananaDS low 0.15, medium 0.05, high 0.02,
+	// lower 0.5, blow only 1.5 as Settings' Mic sensitivity; SuperDrastic low 0.3, medium 0.15, high 0.03, its own
+	// scale, where lower and blow only are low's 0.3: its level is the mic as it is, not multiplied by 10, so its low
+	// already asks about twice what BananaDS's blow only does, #441)
+	// (Lower and Blow only after High, so a press from "As in Settings" goes where it went before; Low's name first
+	// where the scale has the same value twice)
+	static const char* const GAME_MIC_VALUES[] = { "", "low", "medium", "high", "lower", "blowonly", "off" };
+	static const char* const GAME_MIC_NAMES[] = { "", "Low", "Medium", "High", "Lower", "Blow only", "Off" };
+	static const int GAME_MIC_N = (int)(sizeof GAME_MIC_VALUES / sizeof GAME_MIC_VALUES[0]);
+	static const float MIC_BANANADS[] = { 0, 0.15f, 0.05f, 0.02f, 0.5f, 1.5f, 0 }, MIC_SUPERDRASTIC[] = { 0, 0.3f, 0.15f, 0.03f, 0.3f, 0.3f, 0 };
 
 	// ---- Delete game ----
 	// a path (in lower case) with a folder of that name on its way ("bios", ".."). Its folders, not its letters: a
@@ -6979,7 +6988,7 @@ namespace banana
 			for (int i = 1; i < 7; i++) if (c == GAME_CPU_VALUES[i]) pgCpu = i;
 			for (int i = 1; i < 3; i++) if (v == GAME_3D_VALUES[i]) pg3d = i;
 			for (int i = 1; i < 5; i++) if (r == GAME_RES_VALUES[i]) pgRes = i;
-			for (int i = 1; i < 5; i++) if (m == GAME_MIC_VALUES[i]) pgMic = i;
+			for (int i = 1; i < GAME_MIC_N; i++) if (m == GAME_MIC_VALUES[i]) pgMic = i;
 		}
 		// Achievements (a game of the library): any other game's first row; a DS game's after its own rows (before Delete,
 		// below). Its value from the card's cache (the list last seen here or in the game panel), read once now, not at
@@ -7179,7 +7188,7 @@ namespace banana
 				}
 				pgRes = to;
 			}
-			else if (row == PG_MIC) pgMic = (pgMic + d + 5) % 5;
+			else if (row == PG_MIC) pgMic = (pgMic + d + GAME_MIC_N) % GAME_MIC_N;
 			else if (row == PG_TIMING) pgTiming = (pgTiming + d + 4) % 4;
 			else if (row == PG_CPU) pgCpu = (pgCpu + d + 7) % 7;
 			else if (row == PG_DELETE) { pgDelAll = !pgDelAll; pgDelArmed = false; }
@@ -7339,7 +7348,7 @@ namespace banana
 			: getConfValue(data + "/superdrastic.conf", "DSHOOK_MIC_THRESH", "0");
 		std::string gmicName = gmic;
 		const float* scale = emu == "bananads" ? MIC_BANANADS : MIC_SUPERDRASTIC;	// (Settings' value in that emulator's scale)
-		for (int i = 1; i < 5; i++) if (std::fabs(atof(gmic.c_str()) - scale[i]) < 0.001) gmicName = GAME_MIC_NAMES[i];
+		for (int i = GAME_MIC_N - 1; i >= 1; i--) if (std::fabs(atof(gmic.c_str()) - scale[i]) < 0.001) gmicName = GAME_MIC_NAMES[i];
 		// BananaDS: Settings' Microphone Off is mic.source = none (its threshold 0 is the gate off, every sound through)
 		if (emu == "bananads" && getConfValue("/data/bananads/bananads.conf", "mic.source", "device") == "none") gmicName = "Off";
 		else if (emu == "bananads" && atof(gmic.c_str()) == 0) gmicName = "Gate off";
