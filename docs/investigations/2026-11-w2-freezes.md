@@ -12,6 +12,10 @@ the RG DS had about the Plus's free memory.
 **Status: BananaDS freeze reproduced and narrowed to melonDS's JIT, not fixed. DraStic stall not reproduced.**
 This document is the findings. No code change is in this PR.
 
+**Update 2026-12-12:** the `jit.timing = exact` row below never ran, and `bef6d71` was never published. melonDS
+#2813 is now the leading suspect, with a fix waiting on hand-run checks. See "Update (2026-12-12)" at the end of
+section 1.
+
 ## 1. BananaDS: frozen Pokémon switch in battle
 
 ### What it looks like
@@ -61,12 +65,13 @@ A round is: a wild battle seen on the bottom panel (counted by a detector, see t
 | BananaDS | result |
 |---|---|
 | JIT, defaults, 3 fresh sessions | froze at the 3rd–4th switch (in the 2nd battle) every time |
-| JIT, `jit.timing = exact` (cycle-exact timing) | froze the same way |
+| ~~JIT, `jit.timing = exact` (cycle-exact timing)~~ **never ran: these BananaDS builds don't read `jit.timing` (update below), so this was the defaults again** | froze the same way |
 | JIT, `jit.ldm_mainram = off` | froze the same way |
 | **interpreter** (`jit = off`) | 3 battles, about 8 switches, no abort |
 | state loaded in battle, then the switch (JIT) | no freeze in 14 tries (a load empties the JIT's code cache) |
 
-So it's the **JIT** (melonDS's or BananaDS's patches to it). It's not its block timing, and not `ldm_mainram`.
+So it's the **JIT** (melonDS's or BananaDS's patches to it). ~~It's not its block timing,~~ and not `ldm_mainram`.
+(2026-12-12: the block timing was never tested, see the update below.)
 
 **Correction.** An earlier draft of this investigation blamed `jit.ldm_mainram`, and before that a DTCM fix.
 Both were wrong. Rounds without a battle had been counted as battles, and a fix that only removed the error
@@ -88,6 +93,58 @@ patch `0430-ARMJIT-code-fetches-ignore-the-DTCM.patch`. With it, the JIT skips t
 the hardware and the interpreter do), and a one-time `[jit] ARM9 code under the DTCM at …` line marks the case.
 **It does not fix the freeze.** It does end the 944 MB log loop, and it gives a cheap marker. Its commit message
 still claims a fix and must be corrected before it goes anywhere.
+
+(2026-12-12: that branch and commit were never published. Neither Bananalinux/SuperDrastic nor coredds/SuperDrastic
+has them, and the change isn't in BananaDS. The 944 MB log loop is still there.)
+
+### Update (2026-12-12): melonDS #2813
+
+**The `jit.timing = exact` row never ran.** BananaDS reads `jit.timing` only in BananaJIT builds. SuperDrastic's
+`bananads/src/emu.cpp` reads it inside `#ifdef BANANADS_JIT` (lines 766-794 at `d941c8f`, the BananaDS in 0.5.2.2).
+BananaOS builds BananaDS with `-DBANANADS_JIT=melonds` (`buildroot/package/bananads/bananads.mk`), so the setting was
+ignored. That row was a fourth session with the defaults, and the JIT's timing was never ruled out.
+
+**`bef6d71` was never published** (see "Also prepared" above).
+
+**The leading suspect is now melonDS #2813**, an upstream issue, open and not merged. melonDS's ARM64 JIT charges
+other cycles than the interpreter in four places:
+- the register-jump functions (`Gen_JumpTo9`/`Gen_JumpTo7`): a `bx lr` back into main RAM costs 16 cycles instead of
+  4, so every function return makes the ARM9 pay 3-4 times what it should;
+- an instruction whose condition fails;
+- the ARM7's multiplies;
+- Thumb MUL.
+
+Upstream's report has The World Ends With You freezing in its opening credits on the ARM64 JIT with a prefetch abort,
+while the interpreter and the x64 JIT play them through. That is the same shape as this freeze: the JIT freezes, the
+interpreter doesn't, and it ends in aborts. A JIT that charges other cycles than a DS changes the game's timing, and a
+race in the game can then go the other way (the null pointer above). That is a fit, not a proof.
+
+**The fix**: SuperDrastic fork coredds/SuperDrastic, branch `bananads/foundation`. melonDS patches 0450-0453 port the
+four commits of #2813's fix (onnie81's `arm64-jit-branch-cycles`). 0454 is BananaDS's own: an instruction whose
+condition fails charges its regular cycles. The same branch moves BananaDS's melonDS from `906e9ebb` to upstream
+master `068ef390`. Its results are in `bananads/docs/superpowers/results/2026-12-2813.md`.
+
+What was checked:
+- `bananads-thunkcheck` calls the register-jump functions directly and compares them with the interpreter's `JumpTo`
+  on a game's state. Without 0450 it found 608 of 704 ARM9 cases and 192 of 384 ARM7 cases wrong (Mario Kart DS,
+  Platinum). With it, none, on the RG DS Plus and under qemu. Black 2, Spirit Tracks and the stress ROM also show none.
+- `bananads-jitcycles` compares a compiled block with the interpreter stepping the same instructions from the same
+  state: cycles, registers, CPSR. On the stress ROM, 389 of 948 cases differed before 0451 and none with 0451-0454.
+  Black 2, Platinum and Spirit Tracks on the handheld also show none.
+- Both checks first caught a JIT broken on purpose.
+- The device check on the RG DS Plus passed in its quick and full sizes. It compares every patch switch off against on
+  and checks that runs repeat. The full size's one failure was a game started from the menu during the run.
+- The speed cost, headless: Black 2 1-3%, Mario Kart DS 3-4%. Platinum, Spirit Tracks and TWEWY are within noise.
+
+**Not proven yet: that it fixes this freeze.** That needs the hand runs on an RG DS Plus, listed in
+`bananads/docs/superpowers/results/2026-12-2813-owner-runs.md`:
+- the shipped build first, then the fixed one;
+- TWEWY's credits;
+- the counted session above, on Black 2 at Route 6;
+- #270's White save in Castelia Gym.
+
+If the fixed build stops the freeze, a build at `068ef390` without 0450-0454 tells the pin move apart from #2813's fix.
+If the freeze stays, the per-patch switches bisect it next.
 
 ## 2. DraStic: "freezes after waking from sleep" — not reproduced
 
