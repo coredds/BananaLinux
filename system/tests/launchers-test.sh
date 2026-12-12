@@ -29,6 +29,17 @@ check "$(own 133 67)" "67" "... also when it is lower"
 check "$(own 133 '')" "133" "no own speed: as it was"
 rm -f "$ARM9T"
 
+echo "run-bananads, run-drastic: a game's own microphone (#27), with Lower and Blow only (#441)"
+fn "$L/run-bananads" own_mic
+bmic() { (unset BANANADS_MIC_SOURCE BANANADS_MIC_THRESHOLD; own_mic "$1" /roms/nds/Game.nds 2>/dev/null; echo "${BANANADS_MIC_SOURCE:-conf} ${BANANADS_MIC_THRESHOLD:-conf}"); }
+check "$(bmic low) | $(bmic medium) | $(bmic high)" "device 0.15 | device 0.05 | device 0.02" "BananaDS: low, medium and high as before"
+check "$(bmic lower) | $(bmic blowonly)" "device 0.5 | device 1.5" "BananaDS: lower is 0.5, blowonly 1.5 (button clicks got through at low on an RG DS)"
+check "$(bmic off) | $(bmic '') | $(bmic bogus)" "none conf | conf conf | conf conf" "off: no mic; no level or one it doesn't know: Settings'"
+fn "$L/run-drastic" own_mic
+dmic() { (unset DSHOOK_MIC_THRESH; own_mic "$1" /roms/nds/Game.nds 2>/dev/null; echo "${DSHOOK_MIC_THRESH:-conf}"); }
+check "$(dmic low) $(dmic medium) $(dmic high) $(dmic off)" "0.3 0.15 0.03 0" "SuperDrastic: low, medium, high and off as before"
+check "$(dmic lower) $(dmic blowonly) $(dmic '') $(dmic bogus)" "0.3 0.3 conf conf" "SuperDrastic: lower and blowonly are its least sensitive, low's 0.3"
+
 echo "run-drastic: a game's own 3D resolution (hires_3d) and Threaded 3D"
 fn "$L/run-drastic" cfg_game cfg_back hires_of
 check "$(hires_of 1) $(hires_of 2) $(hires_of 3) $(hires_of 4) [$(hires_of '')] [$(hires_of 5)]" "0 1 1 1 [] []" "1x is 0, 2x 3x 4x are 1, nothing else"

@@ -173,10 +173,15 @@ fi
 # the 3D always through the Gengis Engine (no longer a setting; a DSFLIP_RAST=0 left in the file from before is overruled)
 export DSFLIP_RAST=1
 # the game's own microphone (its page, #27): SuperDrastic's threshold for this run (0: off)
-# (SuperDrastic's scale, its docs/INTEGRATION.md: high 0.03, medium 0.15, low 0.3)
-m=$(/usr/libexec/banana/nds-game-option nds-per-game-mic.conf "$1")
-case $m in low) t=0.3 ;; medium) t=0.15 ;; high) t=0.03 ;; off) t=0 ;; *) t= ;; esac
-[ -n "$t" ] && { echo "run-drastic: ${1##*/} has its own microphone: $m ($t)" >&2; export DSHOOK_MIC_THRESH=$t; }
+# (SuperDrastic's scale, its docs/INTEGRATION.md: high 0.03, medium 0.15, low 0.3. BananaDS's lower and blowonly, #441,
+# are low here: SuperDrastic's level is the mic as it is, where BananaDS's is multiplied by 10, so its low already asks
+# about twice what BananaDS's blowonly does, and a full-scale sine is 0.71: a higher bar could be one nothing reaches)
+# own_mic <level> <game>
+own_mic() {
+    case $1 in low|lower|blowonly) t=0.3 ;; medium) t=0.15 ;; high) t=0.03 ;; off) t=0 ;; *) t= ;; esac
+    [ -z "$t" ] || { echo "run-drastic: ${2##*/} has its own microphone: $1 ($t)" >&2; export DSHOOK_MIC_THRESH=$t; }
+}
+own_mic "$(/usr/libexec/banana/nds-game-option nds-per-game-mic.conf "$1")" "$1"
 # the game's own Threaded 3D (#27) and 3D resolution (#117): DraStic reads them from drastic.cfg alone, so the game's
 # values go in for this run and Settings' come back after (kept beside it until then: a run cut short is put right at
 # the next start, above)
