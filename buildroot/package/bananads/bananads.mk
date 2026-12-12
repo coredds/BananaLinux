@@ -8,8 +8,8 @@
 #
 ################################################################################
 
-BANANADS_VERSION = b735f96b3acf8bfaba12004c7a7d53a3e95d5355
-BANANADS_SITE = https://github.com/Bananalinux/SuperDrastic.git
+BANANADS_VERSION = a85378029aa5c107b8518ff36c30dd13c85fc1af
+BANANADS_SITE = https://github.com/coredds/SuperDrastic.git
 BANANADS_SITE_METHOD = git
 BANANADS_SUBDIR = bananads
 BANANADS_LICENSE = GPL-3.0+
@@ -19,7 +19,7 @@ BANANADS_SUPPORTS_IN_SOURCE_BUILD = NO
 # libdrm (the panels), ALSA (sound and the microphone), zlib (melonDS)
 BANANADS_DEPENDENCIES = libdrm alsa-lib zlib host-pkgconf
 
-BANANADS_MELONDS_VERSION = 906e9ebb27da8c6a715cd7abab4abfe8a8d29427
+BANANADS_MELONDS_VERSION = 068ef39083b4983819ee4ee25c748ff4be59f049
 BANANADS_EXTRA_DOWNLOADS = https://github.com/melonDS-emu/melonDS/archive/$(BANANADS_MELONDS_VERSION).tar.gz
 
 # melonDS beside BananaDS's sources, then BananaDS's patches to it, in order
@@ -47,7 +47,8 @@ BANANADS_CONF_OPTS = \
 	-DBANANADS_KMS=ON \
 	-DBANANADS_LAN=OFF \
 	-DBANANADS_CPU=cortex-a55 \
-	-DBANANADS_LTO=ON
+	-DBANANADS_LTO=ON \
+	-DBANANADS_BUILD_ID=a853780-test
 
 # link-time optimization needs an archiver that indexes LTO objects: the external toolchain's own gcc-ar and
 # gcc-ranlib (host/bin's names for them go through the compiler wrapper)
