@@ -107,9 +107,10 @@ ignored. That row was a fourth session with the defaults, and the JIT's timing w
 **`bef6d71` was never published** (see "Also prepared" above).
 
 **The leading suspect is now melonDS #2813**, an upstream issue, open and not merged. melonDS's ARM64 JIT charges
-other cycles than the interpreter in four places:
-- the register-jump functions (`Gen_JumpTo9`/`Gen_JumpTo7`): a `bx lr` back into main RAM costs 16 cycles instead of
-  4, so every function return makes the ARM9 pay 3-4 times what it should;
+other cycles than the interpreter. #2813 reports the register-jump functions; its author's branch fixes those and
+three more places:
+- the register-jump functions (`Gen_JumpTo9`/`Gen_JumpTo7`), the one #2813 reports: a `bx lr` back into main RAM
+  costs 16 cycles instead of 4, so every function return makes the ARM9 pay 3-4 times what it should;
 - an instruction whose condition fails;
 - the ARM7's multiplies;
 - Thumb MUL.
@@ -120,9 +121,12 @@ interpreter doesn't, and it ends in aborts. A JIT that charges other cycles than
 race in the game can then go the other way (the null pointer above). That is a fit, not a proof.
 
 **The fix**: SuperDrastic fork coredds/SuperDrastic, branch `bananads/foundation`. melonDS patches 0450-0453 port the
-four commits of #2813's fix (onnie81's `arm64-jit-branch-cycles`). 0454 is BananaDS's own: an instruction whose
-condition fails charges its regular cycles. The same branch moves BananaDS's melonDS from `906e9ebb` to upstream
-master `068ef390`. Its results are in `bananads/docs/superpowers/results/2026-12-2813.md`.
+four commits of the fix on #2813's author's branch (onnie81's `arm64-jit-branch-cycles`). 0454 is BananaDS's own: an
+instruction whose condition fails charges its regular cycles. The same branch moves BananaDS's melonDS from `906e9ebb`
+to upstream master `068ef390`. In the SuperDrastic repository, the patches are
+`bananads/patches/melonds/0450-*.patch` to `0454-*.patch`, and the results are in
+`bananads/docs/superpowers/results/2026-12-2813.md` (the hand runs in `2026-12-2813-owner-runs.md` beside it). Those
+paths stay the same when the branch is merged and the fork's branch is gone.
 
 What was checked:
 - `bananads-thunkcheck` calls the register-jump functions directly and compares them with the interpreter's `JumpTo`
@@ -133,8 +137,11 @@ What was checked:
   Black 2, Platinum and Spirit Tracks on the handheld also show none.
 - Both checks first caught a JIT broken on purpose.
 - The device check on the RG DS Plus passed in its quick and full sizes. It compares every patch switch off against on
-  and checks that runs repeat. The full size's one failure was a game started from the menu during the run.
-- The speed cost, headless: Black 2 1-3%, Mario Kart DS 3-4%. Platinum, Spirit Tracks and TWEWY are within noise.
+  and checks that runs repeat. The first full run's one failure was a game started from the menu during the run; the
+  second, undisturbed, had none (0 of 87 failed).
+- The speed cost, headless, against the shipped source built the same way (that second full run): Black 2 2.9%
+  slower, Mario Kart DS 6.5%, TWEWY 1.6%, Platinum 0.9%; Spirit Tracks 1.6% faster. Black 2 still runs at about twice
+  full speed.
 
 **Not proven yet: that it fixes this freeze.** That needs the hand runs on an RG DS Plus, listed in
 `bananads/docs/superpowers/results/2026-12-2813-owner-runs.md`:
@@ -144,6 +151,10 @@ What was checked:
 - #270's White save in Castelia Gym.
 
 If the fixed build stops the freeze, a build at `068ef390` without 0450-0454 tells the pin move apart from #2813's fix.
+That build is on the handheld (`/data/.research/bin/bananads-pre2813`, `--version` `BananaDS 0.1.0 (4fe3069-pre2813)`),
+and the sheet's optional step 4 runs it. The pin move alone is an unlikely cause: without the fixes it gave the same
+main RAM as the old pin for 1800 frames in all six games tried, and of upstream's 11 commits between the pins only
+`497aa6cd` (`SqrtDone`) reaches a DS game on Linux.
 If the freeze stays, the per-patch switches bisect it next.
 
 ## 2. DraStic: "freezes after waking from sleep" — not reproduced
