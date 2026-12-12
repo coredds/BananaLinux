@@ -664,7 +664,7 @@ namespace banana
 			add(BD, "nds", "Mic sensitivity", "How loud a sound must be to reach the game.",
 				bds, "mic.threshold", { "Medium", "High", "Low", "Lower", "Blow only", "Gate off" }, { "0.05", "0.02", "0.15", "0.5", "1.5", "0" });
 			items.back().hints = { "Words and blows get through, the room's noise doesn't.", "Even quiet sounds get through.", "Only loud sounds get through.",
-				"Only a loud voice close to the microphone, or a blow. Button clicks stay out.", "Only a blow on the microphone gets through.",
+				"Only a loud voice close to the microphone, or a blow.", "Only a blow on the microphone gets through.",
 				"Everything the microphone hears, the speaker's sound too." };
 			// the DS Pokémon companion (ui/src/nds, docs/superpowers/specs/2026-11-02-nds-pokemon-companion-design.md): the
 			// owner's name for it, "(alpha)" until the owner drops it. BananaDS only: SuperDrastic has no memory export
