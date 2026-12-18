@@ -32,6 +32,8 @@ mkdir -p "$BUILD_DIR/genimage.empty"
 genimage --rootpath "$BUILD_DIR/genimage.empty" --tmppath "$BUILD_DIR/genimage.tmp" --inputpath "$BINARIES_DIR" \
     --outputpath "$BINARIES_DIR" --config genimage.cfg
 rm -rf "$BUILD_DIR/genimage.empty"
+# genimage 19 counts the raw Rockchip loader towards FirstUsableLBA (#528, #582).
+python3 -I "$HERE/../../../tools/banana-gpt.py" "banana-$BOARD.img" --build-loader u-boot-rockchip.bin
 gzip -kf9 "banana-$BOARD.img"
 # the same system as an update package (Settings > System > Update reads it from banana/updates/ on the card)
 VERSION=$(cat "$HERE/../../../VERSION")

@@ -113,6 +113,8 @@ jobs:
       # splitting that is meant (SC2046), loop counters and variables for sourced files (SC2034), cd with no
       # "|| exit" (SC2164), local x=$(...) (SC2155), "G= START=" (SC1007), a literal ~ or ? to compare with
       # (SC2088, SC2125), MODE=test (SC2209)
+      - name: Windows GPT refresh and card recovery
+        run: python3 -I system/tests/gpt-test.py
       - name: Shell scripts (ShellCheck's warnings)
         run: |
           shellcheck --version

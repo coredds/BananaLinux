@@ -7,18 +7,40 @@
 # named banana-new again, and nothing else, so an interrupted first boot finishes on the next one and a card with
 # data on it is never formatted.
 set -e
+DISK=${2:-$1}
+# sfdisk rewrites both entry arrays at their recorded addresses. Never let either point into the loader (#582).
+field() { hexdump -v -s "$1" -n 8 -e '1/8 "%u"' "$DISK"; }
+check_gpt() {
+    peer=$(field 544)
+    [ "$peer" -ge 1212448 ] && [ "$peer" -lt "$(cat "/sys/class/block/${DISK##*/}/size")" ] || exit 1
+    for header in 512 "$((peer * 512))"; do
+        [ "$(field $((header + 40)))" = 34 ] || exit 1
+        [ "$(field $((header + 80)))" = "$((128 * 4294967296 + 128))" ] || exit 1
+    done
+    [ "$(field 584)" = 2 ] && [ "$(field $((peer * 512 + 72)))" = "$((peer - 32))" ] || exit 1
+}
+check_gpt
+base='1 32768 131072 boot
+2 163840 524288 banana-root-a
+3 688128 524288 banana-root-b'
+layout() { partx -g -r -o NR,START,SECTORS,NAME "$DISK"; }
 if [ "$1" != --format ]; then
-    DISK=$1
+    [ "$(layout)" = "$base" ] || exit 1
     echo "Banana: making the data partition on $DISK" > /dev/kmsg
     # the GPT's backup header to the real end of the card, then a partition over everything after the root
     sfdisk --relocate gpt-bak-std "$DISK"
-    echo 'type=EBD0A0A2-B9E5-4433-87C0-68B6B72699C7, name="banana-new"' |
+    check_gpt
+    echo 'start=1212416, type=EBD0A0A2-B9E5-4433-87C0-68B6B72699C7, name="banana-new"' |
         sfdisk --no-reread --no-tell-kernel --append --wipe-partitions always "$DISK"
+    check_gpt
     partx --add --nr 4 "$DISK" || partx --update "$DISK"
     for i in 1 2 3 4 5 6 7 8 9 10; do [ -b ${DISK}p4 ] && break; sleep 0.2; done
 else
-    DISK=$2
     echo "Banana: formatting the data partition on $DISK (the first boot was cut off)" > /dev/kmsg
 fi
+p4=/sys/class/block/${DISK##*/}p4
+[ "$(cat "$p4/start")" = 1212416 ] || exit 1
+[ "$(layout)" = "$base
+4 1212416 $(cat "$p4/size") banana-new" ] || exit 1
 mkfs.exfat -L BANANA ${DISK}p4
 sfdisk --no-reread --no-tell-kernel --part-label "$DISK" 4 banana-data
