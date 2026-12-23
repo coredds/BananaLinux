@@ -8,7 +8,7 @@
 #
 ################################################################################
 
-BANANADS_VERSION = e67b15b71ce87325dc6c63e52b513ae377cf181b
+BANANADS_VERSION = e13779cf021bfa4daedc4a15232575005636da80
 BANANADS_SITE = https://github.com/coredds/SuperDrastic.git
 BANANADS_SITE_METHOD = git
 BANANADS_SUBDIR = bananads
@@ -48,7 +48,7 @@ BANANADS_CONF_OPTS = \
 	-DBANANADS_LAN=OFF \
 	-DBANANADS_CPU=cortex-a55 \
 	-DBANANADS_LTO=ON \
-	-DBANANADS_BUILD_ID=e67b15b-device
+	-DBANANADS_BUILD_ID=e13779c-device
 
 # link-time optimization needs an archiver that indexes LTO objects: the external toolchain's own gcc-ar and
 # gcc-ranlib (host/bin's names for them go through the compiler wrapper)
